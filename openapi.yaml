@@ -1,0 +1,224 @@
+openapi: 3.1.0
+info:
+  title: Translation Management Service API
+  version: 1.0.0
+  description: API for managing localized translations, tag-based filtering, and frontend JSON exports.
+servers:
+  - url: http://localhost:8000/api
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API Token
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        token_name:
+          type: string
+    LoginResponse:
+      type: object
+      properties:
+        token_type:
+          type: string
+          example: Bearer
+        access_token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+    TranslationPayload:
+      type: object
+      required: [key, locale, content]
+      properties:
+        key:
+          type: string
+          example: dashboard.title
+        locale:
+          type: string
+          example: en
+        content:
+          type: string
+          example: Dashboard
+        tags:
+          type: array
+          items:
+            type: string
+          example: [web, mobile]
+    TranslationResource:
+      type: object
+      properties:
+        id:
+          type: integer
+        key:
+          type: string
+        locale:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    TranslationExport:
+      type: object
+      properties:
+        locale:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        checksum:
+          type: string
+        translations:
+          type: object
+          additionalProperties:
+            type: string
+paths:
+  /auth/token:
+    post:
+      summary: Issue an API token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+  /translations:
+    get:
+      security:
+        - BearerAuth: []
+      summary: Search translations by key, locale, content, or tags
+      parameters:
+        - name: key
+          in: query
+          schema:
+            type: string
+        - name: locale
+          in: query
+          schema:
+            type: string
+        - name: content
+          in: query
+          schema:
+            type: string
+        - name: tags
+          in: query
+          schema:
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated translations
+    post:
+      security:
+        - BearerAuth: []
+      summary: Create a translation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslationPayload'
+      responses:
+        '201':
+          description: Translation created
+  /translations/{translation}:
+    get:
+      security:
+        - BearerAuth: []
+      summary: View a translation
+      parameters:
+        - name: translation
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Translation detail
+    put:
+      security:
+        - BearerAuth: []
+      summary: Update a translation
+      parameters:
+        - name: translation
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslationPayload'
+      responses:
+        '200':
+          description: Translation updated
+  /translations/export/{locale}:
+    get:
+      security:
+        - BearerAuth: []
+      summary: Export current translations for a locale
+      parameters:
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tags
+          in: query
+          schema:
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+      responses:
+        '200':
+          description: Export payload
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslationExport'
+        '304':
+          description: Export has not changed
